@@ -1,0 +1,8 @@
+# Python virtual environment
+my-agents/.venv/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+
+# Toolbox binary
+mcp-toolbox/toolbox

@@ -1,0 +1,159 @@
+sources:
+  flights-source:
+    kind: bigquery
+    project: endless-empire-472415-f4
+
+tools:
+  search_flights:
+    kind: bigquery-sql
+    source: flights-source
+    statement: |
+      SELECT
+        carrier,
+        flight_number,
+        departure_date,
+        origin,
+        destination,
+        economy_emissions_grams_per_pax,
+        premium_economy_emissions_grams_per_pax,
+        business_emissions_grams_per_pax,
+        first_emissions_grams_per_pax
+      FROM `bigquery-public-data.travel_impact_model.flights_impact_data`
+      WHERE origin = {{origin}}
+        AND destination = {{destination}}
+      ORDER BY departure_date DESC
+      LIMIT 50
+    description: |
+      Search flights by origin and destination IATA codes.
+    parameters:
+      - name: origin
+        type: string
+        description: Origin airport IATA code e.g. JFK
+      - name: destination
+        type: string
+        description: Destination airport IATA code e.g. LHR
+
+  compare_carriers_on_route:
+    kind: bigquery-sql
+    source: flights-source
+    statement: |
+      SELECT
+        carrier,
+        origin,
+        destination,
+        AVG(economy_emissions_grams_per_pax) as avg_economy_grams,
+        AVG(business_emissions_grams_per_pax) as avg_business_grams,
+        AVG(first_emissions_grams_per_pax) as avg_first_grams,
+        COUNT(*) as flights
+      FROM `bigquery-public-data.travel_impact_model.flights_impact_data`
+      WHERE origin = {{origin}}
+        AND destination = {{destination}}
+      GROUP BY carrier, origin, destination
+      ORDER BY avg_economy_grams ASC
+      LIMIT 20
+    description: |
+      Compare CO2 emissions across carriers on a route.
+    parameters:
+      - name: origin
+        type: string
+        description: Origin airport IATA code
+      - name: destination
+        type: string
+        description: Destination airport IATA code
+
+  get_carrier_emissions:
+    kind: bigquery-sql
+    source: flights-source
+    statement: |
+      SELECT
+        carrier,
+        AVG(economy_emissions_grams_per_pax) as avg_economy_grams,
+        AVG(premium_economy_emissions_grams_per_pax) as avg_premium_grams,
+        AVG(business_emissions_grams_per_pax) as avg_business_grams,
+        AVG(first_emissions_grams_per_pax) as avg_first_grams,
+        COUNT(*) as total_flights
+      FROM `bigquery-public-data.travel_impact_model.flights_impact_data`
+      WHERE carrier = {{carrier}}
+      GROUP BY carrier
+    description: |
+      Get average emissions per cabin class for a specific airline.
+    parameters:
+      - name: carrier
+        type: string
+        description: Airline IATA code e.g. AA, BA, AI, EK
+
+  top_polluting_routes:
+    kind: bigquery-sql
+    source: flights-source
+    statement: |
+      SELECT
+        origin,
+        destination,
+        AVG(economy_emissions_grams_per_pax) as avg_economy_grams,
+        AVG(business_emissions_grams_per_pax) as avg_business_grams,
+        COUNT(*) as flights
+      FROM `bigquery-public-data.travel_impact_model.flights_impact_data`
+      GROUP BY origin, destination
+      ORDER BY avg_economy_grams DESC
+      LIMIT 20
+    description: |
+      Get the top 20 most polluting flight routes. No parameters needed.
+
+  greenest_carriers:
+    kind: bigquery-sql
+    source: flights-source
+    statement: |
+      SELECT
+        carrier,
+        AVG(economy_emissions_grams_per_pax) as avg_economy_grams,
+        AVG(business_emissions_grams_per_pax) as avg_business_grams,
+        COUNT(*) as total_flights
+      FROM `bigquery-public-data.travel_impact_model.flights_impact_data`
+      GROUP BY carrier
+      HAVING total_flights > 100
+      ORDER BY avg_economy_grams ASC
+      LIMIT 20
+    description: |
+      Get the top 20 greenest airlines by lowest CO2 emissions. No parameters needed.
+
+  cabin_class_comparison:
+    kind: bigquery-sql
+    source: flights-source
+    statement: |
+      SELECT
+        carrier,
+        flight_number,
+        origin,
+        destination,
+        departure_date,
+        economy_emissions_grams_per_pax,
+        premium_economy_emissions_grams_per_pax,
+        business_emissions_grams_per_pax,
+        first_emissions_grams_per_pax
+      FROM `bigquery-public-data.travel_impact_model.flights_impact_data`
+      WHERE origin = {{origin}}
+        AND destination = {{destination}}
+        AND carrier = {{carrier}}
+      ORDER BY departure_date DESC
+      LIMIT 20
+    description: |
+      Compare emissions across cabin classes for a specific carrier and route.
+    parameters:
+      - name: origin
+        type: string
+        description: Origin airport IATA code
+      - name: destination
+        type: string
+        description: Destination airport IATA code
+      - name: carrier
+        type: string
+        description: Airline IATA code
+
+toolsets:
+  flights_tools:
+    - search_flights
+    - compare_carriers_on_route
+    - get_carrier_emissions
+    - top_polluting_routes
+    - greenest_carriers
+    - cabin_class_comparison
